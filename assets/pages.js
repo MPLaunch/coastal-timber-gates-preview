@@ -2,7 +2,7 @@
 "use strict";
 /* one small moment for each inner page. Every page reads fine without this file. */
 var d=document,$=function(i){return d.getElementById(i);},slow=matchMedia("(prefers-reduced-motion: reduce)").matches;
-function msg(line){var t=d.querySelector("#qf [name=more]"),f=$("qf");if(!t)return;var old=t.getAttribute("data-auto")||"",v=t.value;if(old&&v.indexOf(old)>=0)v=v.replace(old,"").trim();t.value=(line+(v?"\n"+v:""));t.setAttribute("data-auto",line);return f;}
+function msg(line){var t=d.querySelector("#qf [name=more]"),f=$("qf");if(!t)return;var old=t.getAttribute("data-auto")||"",v=t.value;if(old&&v.indexOf(old)>=0)v=v.replace(old,"").trim();t.value=line+(line&&v?"\n":"")+v;t.setAttribute("data-auto",line);return f;}
 function go(el){if(el)el.scrollIntoView({behavior:slow?"auto":"smooth",block:"start"});}
 
 /* driveway gates: take the brace out */
@@ -65,7 +65,8 @@ if(gal)d.querySelectorAll("[data-kind]").forEach(function(b){b.addEventListener(
 
 /* cost guide: build the list */
 var pu=$("plist");
-if(pu){var list=function(){return[].map.call(pu.querySelectorAll("input:checked"),function(i){return i.getAttribute("data-n").replace(/^(A|I) /,function(m){return m==="I "?"I ":"a ";});});};
-  pu.addEventListener("change",function(){var l=list();$("psum").textContent=l.length?"Your list: "+l.join(", ")+".":"Tick the ones that sound like yours.";});
-  $("pgo").addEventListener("click",function(){var l=list();if(l.length)msg("My place: "+l.join(", ")+".");});}
+if(pu){var say=function(first){var l=[],own="";pu.querySelectorAll("input:checked").forEach(function(i){var n=i.getAttribute("data-n");if(i.value==="have")own=n+".";else l.push(n.charAt(0).toLowerCase()+n.slice(1));});
+    return (l.length?first+l.join(", ")+".":"")+(l.length&&own?" ":"")+own;};
+  pu.addEventListener("change",function(){$("psum").textContent=say("Your list: ")||"Tick the ones that sound like yours.";});
+  $("pgo").addEventListener("click",function(){msg(say("My place: "));});}
 })();
