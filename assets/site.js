@@ -3,17 +3,21 @@
 var d=document,$=function(i){return d.getElementById(i);},reduce=matchMedia("(prefers-reduced-motion: reduce)").matches;
 function glide(el){el.scrollIntoView({behavior:reduce?"auto":"smooth",block:"start"});}
 
-/* header turns solid once the first screen has gone by */
-var top_=$("top"),hero=d.querySelector(".hero");
-function bar(){top_.classList.toggle("solid",scrollY>(hero?Math.min(hero.offsetHeight*.55,420):0));}
-addEventListener("scroll",bar,{passive:true});bar();
+/* the "What we build" list in the bar: opens on hover, tap or key */
+var top_=$("top"),drop=d.querySelector(".drop"),db=drop.querySelector("button");
+function setDrop(o){drop.classList.toggle("open",o);db.setAttribute("aria-expanded",o);}
+db.addEventListener("click",function(){setDrop(!drop.classList.contains("open"));});
+d.addEventListener("click",function(e){if(!drop.contains(e.target))setDrop(false);});
+drop.addEventListener("focusout",function(e){if(!drop.contains(e.relatedTarget))setDrop(false);});
+
+/* phone menu */
 var mb=d.querySelector(".mbtn"),menu=$("menu");
 function setMenu(o){menu.hidden=!o;mb.setAttribute("aria-expanded",o);mb.querySelector("span").textContent=o?"Close":"Menu";top_.classList.toggle("on",o);}
 mb.addEventListener("click",function(){setMenu(menu.hidden);});
 menu.addEventListener("click",function(e){if(e.target.closest("a"))setMenu(false);});
 
 /* find your gate: real photos only. How it opens comes first, then where it goes, then the look. It says what differs */
-var form=$("choose"),data=$("gates")&&JSON.parse($("gates").textContent),stage=$("stage"),cur=null,list=[],at=0,turn=0;
+var form=$("choose"),data=$("gates")&&JSON.parse($("gates").textContent),PIC=data&&data.root+"assets/img/",stage=$("stage"),cur=null,list=[],at=0,turn=0;
 var ON={drive:"across a driveway",farm:"on a farm entrance",side:"on a side path"},LOOK={oiled:"oiled timber",white:"painted white",black:"black or charcoal",battens:"tall battens"};
 function pick(){var o={};["where","look","opens"].forEach(function(n){o[n]=form.querySelector("[name="+n+"]:checked").value;});return o;}
 function rank(o){
@@ -36,14 +40,11 @@ function show(g,o){
   $("fD").classList.toggle("near",$("fD").textContent.indexOf("This gate")!==0);
   $("more").hidden=list.length<2;cur={g:g,o:o};
   var old=stage.querySelector(".now"),me=++turn;if(old&&old.getAttribute("data-id")===g.id){stage.querySelectorAll("img:not(.now)").forEach(function(x){x.remove();});return;}
-  var im=new Image();im.alt=g.alt;im.sizes="(max-width:900px) 100vw, 70vw";im.setAttribute("data-id",g.id);
-  im.srcset=g.w.map(function(w){return"assets/img/"+g.id+"-"+w+".webp "+w+"w";}).join(", ");im.src="assets/img/"+g.id+"-1200.webp";
+  var im=new Image();im.alt=g.alt;im.sizes="(max-width:900px) 100vw, 60vw";im.setAttribute("data-id",g.id);
+  im.srcset=g.w.map(function(w){return PIC+g.id+"-"+w+".webp "+w+"w";}).join(", ");im.src=PIC+g.id+"-1200.webp";
   function put(){
     if(me!==turn)return;
-    stage.querySelectorAll("img:not(.now)").forEach(function(x){x.remove();});
-    im.className="next "+(reduce?"":g.opens);stage.appendChild(im);
-    var done=function(){if(me!==turn)return;if(old&&old.parentNode)old.remove();im.className="now";};
-    if(reduce)done();else{im.addEventListener("animationend",done,{once:true});setTimeout(done,1300);}
+    im.className="now";stage.textContent="";stage.appendChild(im);
   }
   (im.decode?im.decode():Promise.resolve()).then(put,put);
 }
@@ -52,28 +53,20 @@ if(form&&data){
   stage.querySelector(".now").setAttribute("data-id","f-scoop");
   form.addEventListener("change",find);form.addEventListener("submit",function(e){e.preventDefault();});
   $("more").addEventListener("click",function(){at=(at+1)%list.length;show(list[at],pick());});
+  /* a link can arrive with choices made: our-gates/?where=farm&look=black&opens=swings#find */
+  var asked=new URLSearchParams(location.search);
+  form.reset();
+  form.querySelectorAll("input").forEach(function(i){if(asked.get(i.name)===i.value)i.checked=true;});
   find();
-  d.querySelectorAll("[data-go]").forEach(function(a){a.addEventListener("click",function(e){
-    e.preventDefault();form.querySelector("[name=where][value="+a.getAttribute("data-go")+"]").checked=true;find();glide($("find"));
-    form.querySelector("[name=where]:checked").focus({preventScroll:true});});});
   $("ask").addEventListener("click",function(e){
     e.preventDefault();var f=$("qf"),p=$("pick");
     ["where","look","opens"].forEach(function(n){f.elements[n].value=cur.o[n];});
     f.elements.gate.value=cur.g.t+(cur.g.p?", "+cur.g.p:"")+" ("+cur.g.id+")";
-    var im=p.querySelector("img")||p.insertBefore(new Image(200,134),p.firstChild);im.src="assets/img/"+cur.g.id+"-480.webp";im.alt=cur.g.alt;
+    var im=p.querySelector("img")||p.insertBefore(new Image(200,134),p.firstChild);im.src=PIC+cur.g.id+"-480.webp";im.alt=cur.g.alt;
     p.querySelector("span").textContent=cur.g.t+(cur.g.p?", "+cur.g.p:"");p.hidden=false;
-    glide(matchMedia("(max-width:900px)").matches?d.querySelector(".ask"):$("quote"));setTimeout(function(){f.elements.name.focus({preventScroll:true});},reduce?0:700);
+    glide(matchMedia("(max-width:900px)").matches?f:$("quote"));setTimeout(function(){f.elements.name.focus({preventScroll:true});},reduce?0:700);
   });
   $("unpick").addEventListener("click",function(){$("pick").hidden=true;$("qf").elements.gate.value="";});
-}
-
-/* the gate opens on the story as you arrive; the button shuts and opens it */
-var box=$("open"),sw=$("swing");
-if(box&&sw){
-  var set=function(o){box.classList.toggle("is-open",o);sw.setAttribute("aria-expanded",o);sw.textContent=o?"Close the gate":"Open the gate";};
-  sw.addEventListener("click",function(){set(!box.classList.contains("is-open"));});
-  if(reduce||!("IntersectionObserver" in window))set(true);
-  else{var io=new IntersectionObserver(function(en){if(en[0].isIntersecting){io.disconnect();setTimeout(function(){set(true);},450);}},{rootMargin:"-45% 0px -45% 0px"});io.observe(box);}
 }
 
 /* the quote form posts nowhere */
@@ -110,7 +103,7 @@ if(!/Lighthouse|PageSpeed|Speed Insights/i.test(navigator.userAgent)&&!wasSeen()
   var arm=function(){setTimeout(tryOpen,5000);};
   if(d.readyState==="complete")arm();else addEventListener("load",arm);
 }
-d.addEventListener("keydown",function(e){if(e.key==="Escape"){shutWhy();shut();if(!menu.hidden)setMenu(false);}});
+d.addEventListener("keydown",function(e){if(e.key==="Escape"){shutWhy();shut();setDrop(false);if(!menu.hidden)setMenu(false);}});
 })();
 
 /* ---- tells MP Launch when the tracked link is opened (only with ?v= in the address, never for robots) ---- */
